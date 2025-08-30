@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RFID sustav kontrole</title>
+
+    <!-- Bootstrap CSS za dizajn i responzivnost -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Naš prilagođeni CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="p-0">
+    <!-- Gornja glavna traka (sa logom i naslovom aplikacije) -->
+    <nav class="navbar navbar-expand-lg fixed-top main-navbar">
+        <div class="container-fluid">
+            <!-- Lijevo: logo i slogan -->
+            <a class="navbar-brand" href="#">
+                <img src="{{ url_for('static', filename='logo.png') }}" alt="AD Plastik Logo" class="ad-plastik-logo">
+                <span class="ad-plastik-slogan">Your needs. Our drive.</span>
+            </a>
+            
+            <!-- Naslov u sredini -->
+            <div class="navbar-main-title mx-auto text-center">
+                <h1>RFID sustav kontrole</h1>
+            </div>
+
+            <!-- Desni prazni dio služi za centriranje naslova -->
+            <div class="navbar-spacer"></div>
+        </div>
+    </nav>
+
+    <!-- Druga traka s navigacijskim gumbima (za prebacivanje sekcija) -->
+    <nav class="navbar navbar-expand-lg sub-navbar fixed-top">
+        <div class="container-fluid">
+            <!-- Responsive gumb za prikaz menija na mobitelu -->
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#subNavbarNav" aria-controls="subNavbarNav" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="subNavbarNav">
+                <ul class="navbar-nav">
+                    <li class="nav-item">
+                        <!-- Gumb za prikaz trenutnih očitanja -->
+                        <a class="nav-link active" aria-current="page" href="#" id="showCurrentScans">Trenutna sesija</a>
+                    </li>
+                    <li class="nav-item">
+                        <!-- Gumb za povijest očitanja -->
+                        <a class="nav-link" href="#" id="showHistory">Povijest očitanja</a>
+                    </li>
+                    <li class="nav-item">
+                        <!-- Gumb za administraciju -->
+                        <a class="nav-link" href="#" id="showAdminPanel">Admin panel</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Razmak ispod fiksnih navigacijskih traka (da sadržaj ne bude prekriven) -->
+    <div class="content-spacer"></div>
+
+    <!-- Glavni sadržaj stranice -->
+    <div class="container">
+        <!-- Sekcija za trenutnu sesiju -->
+        <div id="currentScansSection" class="content-section">
+            <h2 class="mb-4 text-center">Trenutna sesija aktivnog radnika</h2>
+            <div id="current-data-container" class="mt-4">
+                <!-- Ovdje će se prikazivati aktivni radnik i njegove prijave -->
+                <p>Nijedan radnik trenutno nije aktivan. Molimo skenirajte karticu radnika.</p>
+            </div>
+        </div>
+
+        <!-- Sekcija za povijest očitanja -->
+        <div id="historySection" class="content-section d-none">
+            <h2 class="mb-4 text-center">Povijest svih očitanja</h2>
+            <div id="history-data-container" class="mt-4">
+                <!-- Ovdje se prikazuje povijest svih prijava i pozicija -->
+                <p>Nema povijesnih podataka za prikaz.</p>
+            </div>
+        </div>
+
+        <!-- Sekcija za administraciju sustava -->
+        <div id="adminPanelSection" class="content-section d-none">
+            <h2 class="mb-4 text-center">Administracija sustava</h2>
+
+            <hr class="my-5">
+
+            <!-- Forma za dodavanje novih radnika -->
+            <h3>Dodaj korisnika (radnika)</h3>
+            <form id="addUserForm" class="mb-5">
+                <div class="mb-3">
+                    <label for="uid_user" class="form-label">UID kartice:</label>
+                    <input type="text" class="form-control" id="uid_user" name="uid" required>
+                </div>
+                <div class="mb-3">
+                    <label for="ime_user" class="form-label">Ime i prezime:</label>
+                    <input type="text" class="form-control" id="ime_user" name="ime" required>
+                </div>
+                <button type="submit" class="btn btn-primary-adplastik">Dodaj radnika</button>
+            </form>
+
+            <!-- Forma za dodavanje novih pozicija -->
+            <h3>Dodaj poziciju (mjesto kontrole)</h3>
+            <form id="addPositionForm">
+                <div class="mb-3">
+                    <label for="uid_position" class="form-label">UID tag-a:</label>
+                    <input type="text" class="form-control" id="uid_position" name="uid" required>
+                </div>
+                <div class="mb-3">
+                    <label for="opis_position" class="form-label">Opis pozicije:</label>
+                    <input type="text" class="form-control" id="opis_position" name="opis" required>
+                </div>
+                <button type="submit" class="btn btn-primary-adplastik">Dodaj poziciju</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+    // --------------------------
+    // REFERENCA NA GLAVNE SEKCIJE I GUMBE
+    // --------------------------
+    const currentScansSection = document.getElementById('currentScansSection');
+    const historySection = document.getElementById('historySection');
+    const adminPanelSection = document.getElementById('adminPanelSection');
+
+    const showCurrentScansBtn = document.getElementById('showCurrentScans');
+    const showHistoryBtn = document.getElementById('showHistory');
+    const showAdminPanelBtn = document.getElementById('showAdminPanel');
+
+    // Funkcija za prikazivanje samo jedne sekcije (ostale se sakrivaju)
+    function showSection(sectionToShow, activeBtn) {
+        currentScansSection.classList.add('d-none');
+        historySection.classList.add('d-none');
+        adminPanelSection.classList.add('d-none');
+
+        showCurrentScansBtn.classList.remove('active');
+        showHistoryBtn.classList.remove('active');
+        showAdminPanelBtn.classList.remove('active');
+
+        sectionToShow.classList.remove('d-none');
+        activeBtn.classList.add('active');
+    }
+
+    // --------------------------
+    // FUNKCIJA ZA DOHVAT TRENUTNIH SESIJA SA SERVERA
+    // --------------------------
+    function fetchCurrentScans() {
+        // Šalje GET zahtjev Flask serveru -> ruta /current_scans
+        fetch('/current_scans')
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error(`HTTP error! Status: ${response.status}`);
+                }
+                return response.json(); // Očekuje JSON s podacima
+            })
+            .then(data => {
+                const container = document.getElementById('current-data-container');
+                container.innerHTML = ''; 
+                
+                // Ako postoje podaci -> prikazuje ih
+                if (Array.isArray(data) && data.length > 0) {
+                    data.forEach(entry => {
+                        const div = document.createElement('div');
+                        div.classList.add('scan-entry');
+                        if (entry.is_login) {
+                            // Ako je prijava radnika
+                            div.innerHTML = `<strong>Radnik:</strong> ${entry.korisnik}<br>
+                                             <strong>Prijavljen u:</strong> ${entry.vrijeme}`;
+                        } else {
+                            // Ako je očitana pozicija
+                            div.innerHTML = `<strong>Radnik:</strong> ${entry.korisnik}<br>
+                                             <strong>Pozicija:</strong> ${entry.pozicija}<br>
+                                             <strong>Vrijeme:</strong> ${entry.vrijeme}`;
+                        }
+                        container.appendChild(div);
+                    });
+                } else {
+                    // Ako nema aktivnih radnika
+                    container.innerHTML = '<p>Nijedan radnik trenutno nije aktivan. Molimo skenirajte karticu radnika.</p>';
+                }
+            })
+            .catch(error => {
+                console.error('Greška pri dohvaćanju trenutnih očitanja:', error);
+                const container = document.getElementById('current-data-container');
+                container.innerHTML = '<p class="text-danger">Došlo je do greške prilikom učitavanja trenutnih očitanja.</p>';
+            });
+    }
+
+    // --------------------------
+    // FUNKCIJA ZA DOHVAT SVIH POVIJESNIH OČITANJA
+    // --------------------------
+    function fetchAllScans() {
+        // GET zahtjev Flask serveru -> ruta /all_scans
+        fetch('/all_scans')
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error(`HTTP error! Status: ${response.status}`);
+                }
+                return response.json();
+            })
+            .then(data => {
+                const container = document.getElementById('history-data-container');
+                container.innerHTML = ''; 
+                
+                if (Array.isArray(data) && data.length > 0) {
+                    data.forEach(entry => {
+                        const div = document.createElement('div');
+                        div.classList.add('scan-entry');
+                        // Ispisuje povijesne podatke radnika i pozicija
+                        div.innerHTML = `<strong>Korisnik:</strong> ${entry.korisnik}<br>
+                                         <strong>Pozicija:</strong> ${entry.pozicija}<br>
+                                         <strong>Vrijeme:</strong> ${entry.vrijeme}`;
+                        container.appendChild(div);
+                    });
+                } else {
+                    container.innerHTML = '<p>Nema povijesnih podataka za prikaz.</p>';
+                }
+            })
+            .catch(error => {
+                console.error('Greška pri dohvaćanju povijesti očitanja:', error);
+                const container = document.getElementById('history-data-container');
+                container.innerHTML = '<p class="text-danger">Greška prilikom dohvaćanja povijesti podataka.</p>';
+            });
+    }
+
+    // --------------------------
+    // FUNKCIJA ZA SLANJE PODATAKA FORME NA SERVER
+    // --------------------------
+    function submitForm(event, formId, endpoint) {
+        event.preventDefault(); // Sprječava reload stranice
+
+        const form = document.getElementById(formId);
+        const formData = new FormData(form);
+        const data = Object.fromEntries(formData.entries());
+
+        // Šalje POST zahtjev Flask serveru (za dodavanje korisnika/pozicije)
+        fetch(endpoint, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+            },
+            body: new URLSearchParams(data).toString(),
+        })
+        .then(response => {
+            if (!response.ok) {
+                return response.json().then(err => { throw new Error(err.message || `HTTP error! Status: ${response.status}`); });
+            }
+            return response.json();
+        })
+        .then(responseData => {
+            alert('Podaci uspješno dodani!');
+            form.reset(); // Briše polja u formi
+            fetchCurrentScans(); // Osvježava prikaz trenutnih
+            fetchAllScans();     // Osvježava prikaz povijesti
+        })
+        .catch(error => {
+            console.error('Došlo je do greške prilikom dodavanja:', error);
+            alert('Greška prilikom dodavanja podataka: ' + error.message);
+        });
+    }
+
+    // --------------------------
+    // EVENT LISTENERI ZA NAVIGACIJSKE GUMBE
+    // --------------------------
+    showCurrentScansBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        showSection(currentScansSection, showCurrentScansBtn);
+        fetchCurrentScans();
+    });
+
+    showHistoryBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        showSection(historySection, showHistoryBtn);
+        fetchAllScans();
+    });
+
+    showAdminPanelBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        showSection(adminPanelSection, showAdminPanelBtn);
+    });
+
+    // --------------------------
+    // INICIJALIZACIJA STRANICE
+    // --------------------------
+    document.addEventListener('DOMContentLoaded', () => {
+        // Po defaultu prikazuje trenutnu sesiju
+        showSection(currentScansSection, showCurrentScansBtn);
+        fetchCurrentScans();
+
+        // Event listener za dodavanje korisnika
+        document.getElementById('addUserForm').addEventListener('submit', (event) => {
+            submitForm(event, 'addUserForm', '/add_user');
+        });
+
+        // Event listener za dodavanje pozicija
+        document.getElementById('addPositionForm').addEventListener('submit', (event) => {
+            submitForm(event, 'addPositionForm', '/add_position');
+        });
+    });
+
+    // --------------------------
+    // AUTOMATSKO OSVJEŽAVANJE TRENUTNIH OČITANJA (svakih 5 sekundi)
+    // --------------------------
+    setInterval(() => {
+        if (!currentScansSection.classList.contains('d-none')) {
+            fetchCurrentScans();
+        }
+    }, 5000); 
+    </script>
+
+    <!-- Bootstrap JS za funkcionalnost navigacije -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
